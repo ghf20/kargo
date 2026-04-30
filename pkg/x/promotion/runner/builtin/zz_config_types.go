@@ -90,6 +90,9 @@ type ArgoCDHelmParameterUpdates struct {
 // Describes how to update a Helm parameter to reference a specific version of a container
 // image.
 type ArgoCDHelmImageUpdate struct {
+	// Specifies whether to set forceString: true on the Argo CD Application's Helm parameter,
+	// preventing numeric values from being interpreted as integers by Helm.
+	ForceString bool `json:"forceString,omitempty"`
 	// Specifies a key within an Argo CD Application source's Helm parameters that is to be
 	// updated.
 	Key string `json:"key"`

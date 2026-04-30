@@ -1751,6 +1751,51 @@ func Test_argoCDUpdater_syncApplication(t *testing.T) {
 			},
 		},
 		{
+			name: "sets forceString on Helm parameter for numeric tag",
+			runner: &argocdUpdater{
+				argoCDAppPatchFn: func(
+					context.Context,
+					kubeclient.ObjectWithKind,
+					kubeclient.UnstructuredPatchFn,
+				) error {
+					return nil
+				},
+				logAppEventFn: func(context.Context,
+					*argocd.Application,
+					string,
+					string,
+					string,
+				) {
+				},
+			},
+			app: &argocd.Application{
+				ObjectMeta: metav1.ObjectMeta{Name: "fake", Namespace: "fake"},
+				Spec: argocd.ApplicationSpec{
+					Sources: argocd.ApplicationSources{{RepoURL: "https://github.com/example/repo.git"}},
+				},
+			},
+			desiredSources: argocd.ApplicationSources{{
+				RepoURL: "https://github.com/example/repo.git",
+				Helm: &argocd.ApplicationSourceHelm{
+					Parameters: []argocd.HelmParameter{{
+						Name:        "image.tag",
+						Value:       "12345678",
+						ForceString: true,
+					}},
+				},
+			}},
+			assertions: func(t *testing.T, patched *argocd.Application, err error) {
+				require.NoError(t, err)
+				require.Len(t, patched.Spec.Sources, 1)
+				require.NotNil(t, patched.Spec.Sources[0].Helm)
+				require.Len(t, patched.Spec.Sources[0].Helm.Parameters, 1)
+				assert.Equal(t, "image.tag", patched.Spec.Sources[0].Helm.Parameters[0].Name)
+				assert.Equal(t, "12345678", patched.Spec.Sources[0].Helm.Parameters[0].Value)
+				assert.True(t, patched.Spec.Sources[0].Helm.Parameters[0].ForceString)
+			},
+		},
+
+		{
 			name: "updates Sources when both Source and Sources are present",
 			runner: &argocdUpdater{
 				argoCDAppPatchFn: func(
@@ -2207,6 +2252,50 @@ func Test_argoCDUpdater_applyArgoCDSourceUpdate(t *testing.T) {
 				assert.Equal(t, originalSource, updatedSource)
 			},
 		},
+
+		{
+			name: "update images with helm and forceString",
+			source: argocd.ApplicationSource{
+				RepoURL: "fake-url",
+			},
+			update: builtin.ArgoCDAppSourceUpdate{
+				RepoURL: "fake-url",
+				Helm: &builtin.ArgoCDHelmParameterUpdates{
+					Images: []builtin.ArgoCDHelmImageUpdate{
+						{
+							Key:         "image.tag",
+							Value:       "12345678",
+							ForceString: true,
+						},
+					},
+				},
+			},
+			assertions: func(
+				t *testing.T,
+				originalSource argocd.ApplicationSource,
+				updated bool,
+				updatedSource argocd.ApplicationSource,
+			) {
+				assert.True(t, updated)
+				// Helm attributes should be updated with ForceString: true
+				require.NotNil(t, updatedSource.Helm)
+				require.NotNil(t, updatedSource.Helm.Parameters)
+				assert.Equal(
+					t,
+					[]argocd.HelmParameter{
+						{
+							Name:        "image.tag",
+							Value:       "12345678",
+							ForceString: true,
+						},
+					},
+					updatedSource.Helm.Parameters,
+				)
+				// Everything else should be unchanged
+				updatedSource.Helm = originalSource.Helm
+				assert.Equal(t, originalSource, updatedSource)
+			},
+		},
 	}
 
 	runner := &argocdUpdater{}
@@ -2277,8 +2366,9 @@ func Test_argoCDUpdater_buildHelmParamChangesForAppSource(t *testing.T) {
 							Value: "fake-value",
 						},
 						{
-							Key:   "second-fake-key",
-							Value: "another-fake-value",
+							Key:         "second-fake-key",
+							Value:       "another-fake-value",
+							ForceString: true,
 						},
 					},
 				},
@@ -2289,9 +2379,9 @@ func Test_argoCDUpdater_buildHelmParamChangesForAppSource(t *testing.T) {
 	result := (&argocdUpdater{}).buildHelmParamChangesForAppSource(stepCfg.Apps[0].Sources[0].Helm)
 	assert.Equal(
 		t,
-		map[string]string{
-			"first-fake-key":  "fake-value",
-			"second-fake-key": "another-fake-value",
+		map[string]helmParamChange{
+			"first-fake-key":  {value: "fake-value"},
+			"second-fake-key": {value: "another-fake-value", forceString: true},
 		},
 		result,
 	)

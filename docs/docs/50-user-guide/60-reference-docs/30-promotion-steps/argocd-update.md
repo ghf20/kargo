@@ -148,6 +148,7 @@ refresh groups of `Application`s with heterogeneous configurations.
 | `apps[].sources[].helm.images` | `[]object` | Y | Describes how to update  an Argo CD `ApplicationSource`'s Helm parameters to reference specific versions of container images. |
 | `apps[].sources[].helm.images[].key` | `string` | Y | The key to update within the target `ApplicationSource`'s `helm.parameters` map. See Helm documentation on the [format and limitations](https://helm.sh/docs/intro/using_helm/#the-format-and-limitations-of---set) of the notation used in this field. |
 | `apps[].sources[].helm.images[].value` | `string` | Y | Specifies the new value for the key. Typically, a value from [`chartFrom()`](../40-expressions.md#chartfromrepourl-chartname-freightorigin) is used here. |
+| `apps[].sources[].helm.images[].forceString` | `boolean` | N | Whether to set `forceString: true` on the Argo CD Application's Helm parameter. Useful when the value is all-numeric (e.g. a pipeline ID or short SHA) and would otherwise be interpreted as an integer by Helm. Default is `false`. |
 
 ## Health Checks
 
@@ -287,6 +288,14 @@ steps:
           - key: image.tag
             value: ${{ imageFrom("my/image").Tag }}
 ```
+
+:::note
+
+If the image tag is all-numeric (e.g. a pipeline ID or short SHA), Helm may
+interpret it as an integer when using `--set`, causing schema validation errors.
+Set `forceString: true` on the image entry to prevent this.
+
+:::
 
 ### Selecting Applications with matchLabels
 

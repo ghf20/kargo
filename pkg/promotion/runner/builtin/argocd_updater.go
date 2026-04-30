@@ -968,8 +968,9 @@ func (a *argocdUpdater) applyArgoCDSourceUpdate(
 	imageUpdateLoop:
 		for k, v := range changes {
 			newParam := argocd.HelmParameter{
-				Name:  k,
-				Value: v,
+				Name:        k,
+				Value:       v.value,
+				ForceString: v.forceString,
 			}
 			for i, param := range source.Helm.Parameters {
 				if param.Name == k {
@@ -1014,13 +1015,21 @@ func (a *argocdUpdater) buildKustomizeImagesForAppSource(
 	return kustomizeImages
 }
 
+type helmParamChange struct {
+	value       string
+	forceString bool
+}
+
 func (a *argocdUpdater) buildHelmParamChangesForAppSource(
 	update *builtin.ArgoCDHelmParameterUpdates,
-) map[string]string {
-	changes := map[string]string{}
+) map[string]helmParamChange {
+	changes := map[string]helmParamChange{}
 	for i := range update.Images {
 		imageUpdate := &update.Images[i]
-		changes[imageUpdate.Key] = imageUpdate.Value
+		changes[imageUpdate.Key] = helmParamChange{
+			value:       imageUpdate.Value,
+			forceString: imageUpdate.ForceString,
+		}
 	}
 	return changes
 }

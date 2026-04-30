@@ -70,8 +70,9 @@ type ApplicationSourceHelm struct {
 }
 
 type HelmParameter struct {
-	Name  string `json:"name,omitempty"`
-	Value string `json:"value,omitempty"`
+	Name        string `json:"name,omitempty"`
+	Value       string `json:"value,omitempty"`
+	ForceString bool   `json:"forceString,omitempty"`
 }
 
 type KustomizeImage string
